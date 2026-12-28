@@ -12,7 +12,6 @@ import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Stesso formato letto dall'importazione, apribile anche con Excel */
 fun creaCsv(movimenti: List<Movimento>): String = buildString {
     append("\uFEFFTipo;Data;Importo;Descrizione;Categoria\r\n")
     movimenti.forEach {
@@ -32,6 +31,7 @@ private fun <T> JSONObject.lista(nome: String, converti: (JSONObject) -> T): Lis
 
 fun creaJson(dati: DatiBackup): String = JSONObject()
     .put("versione", 1)
+    .put("limite", dati.limite)
     .put("movimenti", dati.movimenti.inJson {
         JSONObject()
             .put("id", it.id)
@@ -66,11 +66,11 @@ fun creaJson(dati: DatiBackup): String = JSONObject()
     })
     .toString(2)
 
-/** Lancia un'eccezione se il file non è un backup valido */
 fun leggiJson(testo: String): DatiBackup {
     val radice = JSONObject(testo)
     require(radice.getInt("versione") == 1)
     return DatiBackup(
+        limite = if (radice.has("limite")) radice.getLong("limite") else null,
         movimenti = radice.lista("movimenti") {
             Movimento(
                 id = it.getLong("id"),
@@ -78,7 +78,6 @@ fun leggiJson(testo: String): DatiBackup {
                 data = LocalDate.parse(it.getString("data")),
                 importoCentesimi = it.getLong("importo"),
                 descrizione = it.getString("descrizione"),
-                // I backup precedenti non hanno la categoria
                 categoria = Categoria.valueOf(it.optString("categoria", "ALTRO"))
             )
         },
@@ -96,7 +95,7 @@ fun leggiJson(testo: String): DatiBackup {
         legami = radice.lista("legami") {
             DesiderioTag(it.getLong("desiderio"), it.getLong("tag"))
         },
-        // I backup precedenti non hanno i ricorrenti
+
         ricorrenti = if (!radice.has("ricorrenti")) emptyList() else radice.lista("ricorrenti") {
             Ricorrente(
                 id = it.getLong("id"),

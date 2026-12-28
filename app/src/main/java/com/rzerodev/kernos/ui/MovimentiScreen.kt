@@ -31,6 +31,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -190,6 +191,7 @@ fun MovimentiScreen(viewModel: MovimentiViewModel = viewModel()) {
     if (dialogoAperto) {
         DialogoMovimento(
             iniziale = selezionato,
+            precedenti = movimenti,
             onChiudi = { dialogoAperto = false },
             onSalva = { movimento, ripeti ->
                 viewModel.salva(movimento, ripeti)
@@ -214,7 +216,6 @@ private fun RigaMovimento(movimento: Movimento, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Il riquadro mostra il giorno, il colore distingue spese ed entrate
         Box(
             Modifier.size(46.dp).background(if (spesa) Azzurro else Verde, CircleShape),
             contentAlignment = Alignment.Center
@@ -244,6 +245,7 @@ private fun RigaMovimento(movimento: Movimento, onClick: () -> Unit) {
 @Composable
 private fun DialogoMovimento(
     iniziale: Movimento?,
+    precedenti: List<Movimento>,
     onChiudi: () -> Unit,
     onSalva: (Movimento, Boolean) -> Unit,
     onElimina: (Movimento) -> Unit
@@ -279,6 +281,31 @@ private fun DialogoMovimento(
             }
         }
         Campo(descrizione, { descrizione = it }, "Descrizione")
+        val suggerimenti = if (iniziale != null || descrizione.isBlank()) emptyList() else
+            precedenti
+                .filter {
+                    it.tipo == tipo &&
+                            it.descrizione.startsWith(descrizione.trim(), ignoreCase = true) &&
+                            !it.descrizione.equals(descrizione, ignoreCase = true)
+                }
+                .groupBy { it.descrizione.lowercase() }
+                .values
+                .sortedByDescending { it.size }
+                .take(4)
+                .map { it.first() }
+        if (suggerimenti.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                suggerimenti.forEach { voce ->
+                    SuggestionChip(
+                        onClick = {
+                            descrizione = voce.descrizione
+                            categoria = voce.categoria
+                        },
+                        label = { Text(voce.descrizione) }
+                    )
+                }
+            }
+        }
         if (tipo == TipoMovimento.SPESA) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Categoria.entries.forEach { voce ->
@@ -323,7 +350,6 @@ private fun DialogoMovimento(
     }
 
     if (scegliData) {
-        // Il DatePicker lavora in millisecondi UTC
         val stato = rememberDatePickerState(
             initialSelectedDateMillis = data.toEpochDay() * 86_400_000L
         )

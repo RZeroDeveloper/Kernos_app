@@ -1,6 +1,7 @@
 package com.rzerodev.kernos.ui
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.getValue
@@ -17,7 +18,6 @@ import kotlinx.coroutines.withContext
 class BackupViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = KernosDatabase.get(application).backupDao()
 
-    /** Backup letto e in attesa di conferma */
     var daRipristinare by mutableStateOf<DatiBackup?>(null)
         private set
 
@@ -26,7 +26,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun salvaBackup(uri: Uri) = esegui("Backup salvato", "Salvataggio non riuscito") {
-        scrivi(uri, creaJson(dao.leggiTutto()))
+        val limite = getApplication<Application>()
+            .getSharedPreferences("impostazioni", Context.MODE_PRIVATE)
+            .getLong("limite", 0L)
+        scrivi(uri, creaJson(dao.leggiTutto().copy(limite = limite)))
     }
 
     fun apriBackup(uri: Uri) = esegui(null, "Questo file non è un backup di Kernos") {
@@ -39,10 +42,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         daRipristinare = leggiJson(testo)
     }
 
-    fun confermaRipristino() {
+    fun confermaRipristino(onLimite: (Long) -> Unit) {
         val dati = daRipristinare ?: return
         daRipristinare = null
-        esegui("Dati ripristinati", "Ripristino non riuscito") { dao.ripristina(dati) }
+        esegui("Dati ripristinati", "Ripristino non riuscito") {
+            dao.ripristina(dati)
+            dati.limite?.let(onLimite)
+        }
     }
 
     fun annullaRipristino() { daRipristinare = null }

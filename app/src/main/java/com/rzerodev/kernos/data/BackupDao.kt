@@ -10,7 +10,8 @@ data class DatiBackup(
     val desideri: List<Desiderio>,
     val tag: List<Tag>,
     val legami: List<DesiderioTag>,
-    val ricorrenti: List<Ricorrente> = emptyList()
+    val ricorrenti: List<Ricorrente> = emptyList(),
+    val limite: Long? = null
 )
 
 @Dao
@@ -64,7 +65,6 @@ interface BackupDao {
     @Insert
     suspend fun inserisciLegami(voci: List<DesiderioTag>)
 
-    /** Sostituisce tutto; se qualcosa fallisce non cambia nulla */
     @Transaction
     suspend fun ripristina(dati: DatiBackup) {
         svuotaLegami()

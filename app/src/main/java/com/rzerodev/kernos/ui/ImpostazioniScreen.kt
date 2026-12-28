@@ -1,5 +1,6 @@
 package com.rzerodev.kernos.ui
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -71,13 +72,15 @@ fun ImpostazioniScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) backup.apriBackup(uri) }
 
-    // Aprire il selettore dei file non deve far scattare il blocco
     fun apriSelettore(azione: () -> Unit) {
         impostazioni.ignoraProssimaUscita()
         azione()
     }
+    val sceltaCartella = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> if (uri != null) impostazioni.impostaCartellaBackup(uri) }
     BackHandler(onBack = onIndietro)
-    ConfermaRipristino(backup)
+    ConfermaRipristino(backup, impostazioni)
 
     Scaffold { padding ->
         Column(
@@ -126,7 +129,7 @@ fun ImpostazioniScreen(
                     }
                 }
                 Gruppo("Limite di spesa mensile") {
-                    var testo by remember {
+                    var testo by remember(impostazioni.limite) {
                         mutableStateOf(
                             if (impostazioni.limite > 0) centesimiInTesto(impostazioni.limite) else ""
                         )
@@ -142,6 +145,32 @@ fun ImpostazioniScreen(
                     ) { Text("Salva limite") }
                     Text(
                         "Lascia vuoto per non avere un limite",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Gruppo("Backup automatico") {
+                    Voce(
+                        "Cartella",
+                        impostazioni.backupCartella
+                            ?.let { Uri.decode(it).substringAfterLast(':').ifBlank { "Scelta" } }
+                            ?: "Tocca per sceglierne una"
+                    ) { apriSelettore { sceltaCartella.launch(null) } }
+                    Text("Ogni quanto")
+                    FiltroMenu(
+                        listOf(0, 1, 7, 30), impostazioni.backupGiorni,
+                        {
+                            when (it) {
+                                1 -> "Ogni giorno"
+                                7 -> "Ogni settimana"
+                                30 -> "Ogni 30 giorni"
+                                else -> "Mai"
+                            }
+                        }
+                    ) { impostazioni.impostaFrequenzaBackup(it) }
+                    Text(
+                        if (impostazioni.backupUltimo == 0L) "Nessun backup automatico finora"
+                        else "Ultimo: " +
+                                LocalDate.ofEpochDay(impostazioni.backupUltimo).format(formatoData),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -167,14 +196,16 @@ fun ImpostazioniScreen(
 }
 
 @Composable
-private fun ConfermaRipristino(backup: BackupViewModel) {
+private fun ConfermaRipristino(backup: BackupViewModel, impostazioni: ImpostazioniViewModel) {
     val dati = backup.daRipristinare ?: return
     Foglio("Ripristinare il backup?", backup::annullaRipristino) {
         Text(
             "Il file contiene ${dati.movimenti.size} movimenti e " +
                     "${dati.desideri.size} desideri. I dati ora presenti nell'app verranno sostituiti."
         )
-        BottonePrincipale("Sostituisci i dati") { backup.confermaRipristino() }
+        BottonePrincipale("Sostituisci i dati") {
+            backup.confermaRipristino(impostazioni::impostaLimite)
+        }
         TextButton(onClick = backup::annullaRipristino, modifier = Modifier.fillMaxWidth()) {
             Text("Annulla")
         }
@@ -204,7 +235,6 @@ private fun Gruppo(titolo: String, contenuto: @Composable ColumnScope.() -> Unit
     }
 }
 
-/** Miniatura dell'app: "Sistema" è metà chiara e metà scura */
 @Composable
 private fun AnteprimaTema(tema: Tema, scelto: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val chiaro = Color.White

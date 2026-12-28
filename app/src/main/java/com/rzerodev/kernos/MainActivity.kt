@@ -1,7 +1,9 @@
 package com.rzerodev.kernos
 
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,7 +21,6 @@ import com.rzerodev.kernos.ui.theme.KernosTheme
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-// FragmentActivity serve per la richiesta dell'impronta
 class MainActivity : FragmentActivity() {
     private val impostazioni: ImpostazioniViewModel by viewModels()
 
@@ -32,11 +33,19 @@ class MainActivity : FragmentActivity() {
                 Tema.SCURO -> true
             }
             SideEffect {
-                // In alto c'è spesso l'intestazione scura, in basso segue il tema
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { scuro },
                     navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { scuro }
                 )
+            }
+            SideEffect {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setRecentsScreenshotEnabled(!impostazioni.impronta)
+                } else if (impostazioni.impronta) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
             }
             KernosTheme(scuro) {
                 if (impostazioni.bloccato) SchermataBlocco(impostazioni) else KernosApp()
@@ -47,9 +56,9 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         impostazioni.rientro()
-        // Registra i movimenti ricorrenti arrivati a scadenza
         lifecycleScope.launch {
             KernosDatabase.get(applicationContext).ricorrenteDao().genera(LocalDate.now())
+            impostazioni.eseguiBackup()
         }
     }
 
