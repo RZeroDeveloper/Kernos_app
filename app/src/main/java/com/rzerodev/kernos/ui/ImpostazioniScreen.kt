@@ -36,7 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -53,7 +53,7 @@ fun ImpostazioniScreen(
     movimenti: MovimentiViewModel = viewModel(),
     backup: BackupViewModel = viewModel()
 ) {
-    val activity = LocalContext.current as FragmentActivity
+    val activity = LocalActivity.current as FragmentActivity
     val disponibile = puoAutenticare(activity)
     val sceltaFile = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -190,6 +190,7 @@ fun ImpostazioniScreen(
                         }
                     }
                 }
+                Gruppo("Aggiornamenti") { VoceAggiornamenti() }
             }
         }
     }

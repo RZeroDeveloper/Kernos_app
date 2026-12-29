@@ -40,8 +40,8 @@ data class Desiderio(
     val prezzoCentesimi: Long,
     val note: String = "",
     val acquistato: Boolean = false,
-    /** 2 alta, 1 media, 0 bassa */
-    @ColumnInfo(defaultValue = "1") val priorita: Int = 1
+    @ColumnInfo(defaultValue = "1") val priorita: Int = 1,
+    @ColumnInfo(defaultValue = "") val lista: String = ""
 )
 
 @Entity(tableName = "tag", indices = [Index(value = ["nome"], unique = true)])

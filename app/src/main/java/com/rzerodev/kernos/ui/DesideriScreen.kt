@@ -51,6 +51,7 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
     val saldo by viewModel.saldo.collectAsStateWithLifecycle()
     var acquistati by rememberSaveable { mutableStateOf(false) }
     var filtro by rememberSaveable { mutableStateOf<String?>(null) }
+    var listeAperte by rememberSaveable { mutableStateOf(listOf<String>()) }
     var ordine by rememberSaveable { mutableStateOf("Priorità") }
     val avvisi = remember { SnackbarHostState() }
     val ambito = rememberCoroutineScope()
@@ -59,8 +60,8 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
     var daAcquistare by remember { mutableStateOf<Desiderio?>(null) }
 
     val tuttiITag = desideri.flatMap { voce -> voce.tag.map { it.nome } }.distinct().sorted()
-    // Se il tag filtrato non esiste più, mostra tutto
     val filtroAttivo = filtro?.takeIf { it in tuttiITag }
+    val liste = desideri.map { it.desiderio.lista }.filter { it.isNotEmpty() }.distinct().sorted()
     val visibili = desideri
         .filter { voce ->
             voce.desiderio.acquistato == acquistati &&
@@ -78,7 +79,6 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
             }
         }
 
-    // Il saldo viene assegnato una sola volta, partendo dalla priorità più alta
     val assegnato = mutableMapOf<Long, Long>()
     var disponibile = saldo.coerceAtLeast(0)
     desideri.map { it.desiderio }
@@ -128,62 +128,102 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(visibili, key = { it.desiderio.id }) { voce ->
-                    val d = voce.desiderio
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.large)
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .clickable {
-                                selezionato = voce
-                                dialogoAperto = true
-                            }
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                            Text(d.nome, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                            Text(
-                                formattaEuro(d.prezzoCentesimi),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        }
-                        Text(
-                            "Priorità " + nomePriorita(d.priorita).lowercase(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (d.note.isNotBlank()) {
-                            Text(d.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (voce.tag.isNotEmpty()) {
-                            Text(
-                                voce.tag.joinToString("  ") { "#${it.nome}" },
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        if (!d.acquistato) {
-                            // Quanta parte del prezzo è coperta, dopo i desideri più importanti
-                            val quota = assegnato[d.id] ?: 0L
-                            val coperto = quota.toFloat() / d.prezzoCentesimi
-                            LinearProgressIndicator(
-                                progress = { coperto },
-                                color = if (coperto >= 1f) Verde else Azzurro,
-                                trackColor = MaterialTheme.colorScheme.outlineVariant,
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp)
-                            )
+                val gruppi = visibili.groupBy { it.desiderio.lista }
+                    .toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it.lowercase() })
+                gruppi.forEach { (nomeLista, voci) ->
+                    val aperta = nomeLista in listeAperte
+                    if (nomeLista.isNotEmpty()) {
+                        item(key = "lista-$nomeLista") {
                             Row(
-                                Modifier.fillMaxWidth(),
-                                Arrangement.SpaceBetween,
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.large)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable {
+                                        listeAperte =
+                                            if (aperta) listeAperte - nomeLista else listeAperte + nomeLista
+                                    }
+                                    .padding(20.dp),
+                                Arrangement.spacedBy(12.dp),
                                 Alignment.CenterVertically
                             ) {
                                 Text(
-                                    if (coperto >= 1f) "Il saldo basta"
-                                    else "Mancano " + formattaEuro(d.prezzoCentesimi - quota)
+                                    (if (aperta) "▾  " else "▸  ") + nomeLista,
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleLarge
                                 )
-                                Button(onClick = { daAcquistare = d }) { Text("Compra") }
+                                Text(
+                                    formattaEuro(voci.sumOf { it.desiderio.prezzoCentesimi }),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                        }
+                    }
+                    items(
+                        if (nomeLista.isEmpty() || aperta) voci else emptyList(),
+                        key = { it.desiderio.id }
+                    ) { voce ->
+                        val d = voce.desiderio
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = if (nomeLista.isEmpty()) 0.dp else 16.dp)
+                                .clip(MaterialTheme.shapes.large)
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .clickable {
+                                    selezionato = voce
+                                    dialogoAperto = true
+                                }
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    d.nome,
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                                Text(
+                                    formattaEuro(d.prezzoCentesimi),
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                            }
+                            Text(
+                                "Priorità " + nomePriorita(d.priorita).lowercase(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (d.note.isNotBlank()) {
+                                Text(d.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (voce.tag.isNotEmpty()) {
+                                Text(
+                                    voce.tag.joinToString("  ") { "#${it.nome}" },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (!d.acquistato) {
+                                val quota = assegnato[d.id] ?: 0L
+                                val coperto = quota.toFloat() / d.prezzoCentesimi
+                                LinearProgressIndicator(
+                                    progress = { coperto },
+                                    color = if (coperto >= 1f) Verde else Azzurro,
+                                    trackColor = MaterialTheme.colorScheme.outlineVariant,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                                        .height(8.dp)
+                                )
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    Arrangement.SpaceBetween,
+                                    Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        if (coperto >= 1f) "Il saldo basta"
+                                        else "Mancano " + formattaEuro(d.prezzoCentesimi - quota)
+                                    )
+                                    Button(onClick = { daAcquistare = d }) { Text("Compra") }
+                                }
                             }
                         }
                     }
@@ -208,13 +248,13 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
     if (dialogoAperto) {
         DialogoDesiderio(
             iniziale = selezionato,
+            liste = liste,
             onChiudi = { dialogoAperto = false },
             onSalva = { desiderio, tag ->
                 viewModel.salva(desiderio, tag)
                 dialogoAperto = false
             },
             onElimina = {
-                // Ricorda i tag per poterli rimettere
                 val tag = selezionato?.tag?.map { voce -> voce.nome }.orEmpty()
                 viewModel.elimina(it)
                 ambito.launch {
@@ -240,6 +280,7 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
 @Composable
 private fun DialogoDesiderio(
     iniziale: DesiderioConTag?,
+    liste: List<String>,
     onChiudi: () -> Unit,
     onSalva: (Desiderio, List<String>) -> Unit,
     onElimina: (Desiderio) -> Unit
@@ -251,6 +292,7 @@ private fun DialogoDesiderio(
     }
     var priorita by remember { mutableStateOf(esistente?.priorita ?: 1) }
     var note by remember { mutableStateOf(esistente?.note ?: "") }
+    var lista by remember { mutableStateOf(esistente?.lista ?: "") }
     var tag by remember {
         mutableStateOf(iniziale?.tag?.joinToString(", ") { it.nome } ?: "")
     }
@@ -273,6 +315,17 @@ private fun DialogoDesiderio(
             }
         }
         Campo(note, { note = it }, "Note", righe = 3)
+        Campo(lista, { lista = it }, "Lista (es. Setup PC)")
+        if (liste.isNotEmpty()) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                liste.forEach { voce ->
+                    FilterChip(lista == voce, { lista = if (lista == voce) "" else voce }, { Text(voce) })
+                }
+            }
+        }
         Campo(tag, { tag = it }, "Tag (separati da virgola)")
 
         BottonePrincipale("Salva", attivo = nome.isNotBlank() && centesimi != null) {
@@ -283,7 +336,8 @@ private fun DialogoDesiderio(
                     prezzoCentesimi = centesimi!!,
                     note = note.trim(),
                     acquistato = esistente?.acquistato ?: false,
-                    priorita = priorita
+                    priorita = priorita,
+                    lista = liste.firstOrNull { it.equals(lista.trim(), ignoreCase = true) } ?: lista.trim()
                 ),
                 tag.split(",")
             )
