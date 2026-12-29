@@ -8,6 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.ColumnInfo
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -19,14 +20,21 @@ data class Ricorrente(
     val descrizione: String,
     val importoCentesimi: Long,
     val categoria: Categoria,
-    /** Giorno del mese scelto, es. 31 */
     val giorno: Int,
-    val prossima: LocalDate
+    val prossima: LocalDate,
+    @ColumnInfo(defaultValue = "MENSILE") val frequenza: Frequenza = Frequenza.MENSILE
 )
 
-/** Stesso giorno del mese dopo, o l'ultimo se il mese è più corto */
-fun meseSuccessivo(data: LocalDate, giorno: Int): LocalDate {
-    val mese = YearMonth.from(data).plusMonths(1)
+enum class Frequenza(val nome: String, val mesi: Long) {
+    SETTIMANALE("Ogni settimana", 0),
+    MENSILE("Ogni mese", 1),
+    TRIMESTRALE("Ogni 3 mesi", 3),
+    ANNUALE("Ogni anno", 12)
+}
+
+fun scadenzaSuccessiva(data: LocalDate, giorno: Int, frequenza: Frequenza): LocalDate {
+    if (frequenza == Frequenza.SETTIMANALE) return data.plusWeeks(1)
+    val mese = YearMonth.from(data).plusMonths(frequenza.mesi)
     return mese.atDay(minOf(giorno, mese.lengthOfMonth()))
 }
 
@@ -65,7 +73,7 @@ interface RicorrenteDao {
                         categoria = voce.categoria
                     )
                 )
-                data = meseSuccessivo(data, voce.giorno)
+                data = scadenzaSuccessiva(data, voce.giorno, voce.frequenza)
             }
             aggiorna(voce.copy(prossima = data))
         }

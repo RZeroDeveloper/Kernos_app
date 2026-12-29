@@ -8,7 +8,8 @@ import com.rzerodev.kernos.data.Categoria
 import com.rzerodev.kernos.data.KernosDatabase
 import com.rzerodev.kernos.data.Movimento
 import com.rzerodev.kernos.data.Ricorrente
-import com.rzerodev.kernos.data.meseSuccessivo
+import com.rzerodev.kernos.data.Frequenza
+import com.rzerodev.kernos.data.scadenzaSuccessiva
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,10 +34,10 @@ class MovimentiViewModel(application: Application) : AndroidViewModel(applicatio
         emptyList()
     )
 
-    fun salva(movimento: Movimento, ripeti: Boolean) {
+    fun salva(movimento: Movimento, ripeti: Frequenza?) {
         viewModelScope.launch {
             dao.salva(movimento)
-            if (ripeti) {
+            if (ripeti != null) {
                 val giorno = movimento.data.dayOfMonth
                 ricorrenteDao.inserisci(
                     Ricorrente(
@@ -45,7 +46,8 @@ class MovimentiViewModel(application: Application) : AndroidViewModel(applicatio
                         importoCentesimi = movimento.importoCentesimi,
                         categoria = movimento.categoria,
                         giorno = giorno,
-                        prossima = meseSuccessivo(movimento.data, giorno)
+                        prossima = scadenzaSuccessiva(movimento.data, giorno, ripeti),
+                        frequenza = ripeti
                     )
                 )
                 // Se la data è nel passato, recupera subito i mesi mancanti

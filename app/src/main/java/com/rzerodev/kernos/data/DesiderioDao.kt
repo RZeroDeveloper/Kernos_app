@@ -49,16 +49,15 @@ interface DesiderioDao {
         }
     }
 
-    @Query("UPDATE desideri SET acquistato = 1 WHERE id = :id AND acquistato = 0")
-    suspend fun segnaAcquistato(id: Long): Int
+    @Query("UPDATE desideri SET acquistato = 1, prezzoCentesimi = :importo WHERE id = :id AND acquistato = 0")
+    suspend fun segnaAcquistato(id: Long, importo: Long): Int
 
     @Insert
     suspend fun inserisciMovimento(movimento: Movimento)
 
     @Transaction
     suspend fun acquista(desiderio: Desiderio, importoCentesimi: Long, data: LocalDate) {
-        // Evita di registrare due volte la stessa spesa
-        if (segnaAcquistato(desiderio.id) == 1) {
+        if (segnaAcquistato(desiderio.id, importoCentesimi) == 1) {
             inserisciMovimento(
                 Movimento(
                     tipo = TipoMovimento.SPESA,

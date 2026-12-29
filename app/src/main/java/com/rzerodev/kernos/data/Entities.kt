@@ -16,10 +16,15 @@ enum class TipoMovimento { SPESA, ENTRATA }
 enum class Categoria(val nome: String) {
     CIBO("Cibo"),
     USCITE("Uscite"),
+    SALUTE("Salute"),
+    CURA_PERSONALE("Cura Personale"),
     TRASPORTI("Trasporti"),
+    VIAGGI("Viaggi"),
     SHOPPING("Shopping"),
     REGALI("Regali"),
+    CASA("Casa"),
     ABBONAMENTI("Abbonamenti"),
+    ISTRUZIONE ("Istruzione"),
     ALTRO("Altro")
 }
 

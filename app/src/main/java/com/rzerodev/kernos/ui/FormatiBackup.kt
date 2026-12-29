@@ -8,6 +8,7 @@ import com.rzerodev.kernos.data.Movimento
 import com.rzerodev.kernos.data.Ricorrente
 import com.rzerodev.kernos.data.Tag
 import com.rzerodev.kernos.data.TipoMovimento
+import com.rzerodev.kernos.data.Frequenza
 import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
@@ -64,6 +65,7 @@ fun creaJson(dati: DatiBackup): String = JSONObject()
             .put("categoria", it.categoria.name)
             .put("giorno", it.giorno)
             .put("prossima", it.prossima.toString())
+            .put("frequenza", it.frequenza.name)
     })
     .toString(2)
 
@@ -106,7 +108,8 @@ fun leggiJson(testo: String): DatiBackup {
                 importoCentesimi = it.getLong("importo"),
                 categoria = Categoria.valueOf(it.getString("categoria")),
                 giorno = it.getInt("giorno"),
-                prossima = LocalDate.parse(it.getString("prossima"))
+                prossima = LocalDate.parse(it.getString("prossima")),
+                frequenza = Frequenza.valueOf(it.optString("frequenza", "MENSILE"))
             )
         }
     )

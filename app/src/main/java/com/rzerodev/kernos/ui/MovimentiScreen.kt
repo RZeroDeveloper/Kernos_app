@@ -2,12 +2,10 @@ package com.rzerodev.kernos.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,23 +14,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -49,13 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rzerodev.kernos.R
 import com.rzerodev.kernos.data.Categoria
 import com.rzerodev.kernos.data.Movimento
 import com.rzerodev.kernos.data.TipoMovimento
+import com.rzerodev.kernos.data.Frequenza
 import com.rzerodev.kernos.ui.theme.Azzurro
 import com.rzerodev.kernos.ui.theme.Inchiostro
 import com.rzerodev.kernos.ui.theme.Verde
@@ -196,7 +186,7 @@ fun MovimentiScreen(viewModel: MovimentiViewModel = viewModel()) {
             onElimina = {
                 viewModel.elimina(it)
                 ambito.launch {
-                    avvisi.proponiAnnulla("Movimento eliminato") { viewModel.salva(it, false) }
+                    avvisi.proponiAnnulla("Movimento eliminato") { viewModel.salva(it, null) }
                 }
                 dialogoAperto = false
             }
@@ -243,7 +233,7 @@ private fun DialogoMovimento(
     iniziale: Movimento?,
     precedenti: List<Movimento>,
     onChiudi: () -> Unit,
-    onSalva: (Movimento, Boolean) -> Unit,
+    onSalva: (Movimento, Frequenza?) -> Unit,
     onElimina: (Movimento) -> Unit
 ) {
     var tipo by remember { mutableStateOf(iniziale?.tipo ?: TipoMovimento.SPESA) }
@@ -253,7 +243,7 @@ private fun DialogoMovimento(
     }
     var descrizione by remember { mutableStateOf(iniziale?.descrizione ?: "") }
     var categoria by remember { mutableStateOf(iniziale?.categoria ?: Categoria.ALTRO) }
-    var ripeti by remember { mutableStateOf(false) }
+    var ripeti by remember { mutableStateOf<Frequenza?>(null) }
     var scegliData by remember { mutableStateOf(false) }
     val centesimi = testoInCentesimi(importo)
     val oggi = LocalDate.now()
@@ -310,8 +300,9 @@ private fun DialogoMovimento(
             if (iniziale == null) {
                 Separatore()
                 RigaMenu(
-                    "Ripeti", if (ripeti) "Ogni mese" else "Mai", listOf(false, true),
-                    { if (it) "Ogni mese" else "Mai" }
+                    "Ripeti", ripeti?.nome ?: "Mai",
+                    listOf<Frequenza?>(null) + Frequenza.entries,
+                    { it?.nome ?: "Mai" }
                 ) { ripeti = it }
             }
         }
@@ -358,7 +349,7 @@ private fun FoglioRicorrenti(viewModel: MovimentiViewModel, onChiudi: () -> Unit
 
     Foglio("Movimenti ricorrenti", onChiudi) {
         if (ricorrenti.isEmpty()) {
-            Text("Attiva \"Ripeti ogni mese\" quando aggiungi un movimento.")
+            Text("Scegli una frequenza in \"Ripeti\" quando aggiungi un movimento.")
         }
         ricorrenti.forEach { voce ->
             key(voce.id) {
@@ -372,7 +363,7 @@ private fun FoglioRicorrenti(viewModel: MovimentiViewModel, onChiudi: () -> Unit
                     }
                     Text(
                         (if (voce.tipo == TipoMovimento.SPESA) "Spesa" else "Entrata") +
-                                ", prossima il " + voce.prossima.format(formatoData),
+                                ", " + voce.frequenza.nome.lowercase() + ", prossima il " + voce.prossima.format(formatoData),
                         style = MaterialTheme.typography.bodySmall
                     )
                     BottoneElimina { viewModel.eliminaRicorrente(voce) }
