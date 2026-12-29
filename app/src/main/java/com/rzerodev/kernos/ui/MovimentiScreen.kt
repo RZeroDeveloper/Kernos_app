@@ -110,30 +110,28 @@ fun MovimentiScreen(viewModel: MovimentiViewModel = viewModel()) {
                     }
                 }
             ) {
-                Campo(cerca, { cerca = it }, "Cerca nella descrizione")
-            }
-            Row(
-                Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FiltroMenu(
-                    listOf(null, TipoMovimento.SPESA, TipoMovimento.ENTRATA), tipo,
-                    { when (it) { null -> "Tutti"; TipoMovimento.SPESA -> "Spese"; else -> "Entrate" } }
-                ) { tipo = it }
-                FiltroMenu(anni, anno, { it?.toString() ?: "Ogni anno" }) { anno = it }
-                FiltroMenu(
-                    listOf<Int?>(null) + (1..12).toList(), mese,
-                    { m ->
-                        m?.let { Month.of(it).getDisplayName(TextStyle.FULL_STANDALONE, Locale.ITALY) }
-                            ?: "Ogni mese"
-                    }
-                ) { mese = it }
-                FiltroMenu(
-                    listOf<Categoria?>(null) + Categoria.entries, categoria,
-                    { it?.nome ?: "Ogni categoria" }
-                ) { categoria = it }
+                CampoCerca(cerca) { cerca = it }
+                BarraFiltri(
+                    listOf(
+                        voceFiltro(
+                            listOf(null, TipoMovimento.SPESA, TipoMovimento.ENTRATA), tipo,
+                            { when (it) { null -> "Tutti"; TipoMovimento.SPESA -> "Spese"; else -> "Entrate" } }
+                        ) { tipo = it },
+                        voceFiltro(anni, anno, { it?.toString() ?: "Ogni anno" }) { anno = it },
+                        voceFiltro(
+                            listOf<Int?>(null) + (1..12).toList(), mese,
+                            { m ->
+                                m?.let {
+                                    Month.of(it).getDisplayName(TextStyle.FULL_STANDALONE, Locale.ITALY)
+                                } ?: "Ogni mese"
+                            }
+                        ) { mese = it },
+                        voceFiltro(
+                            listOf<Categoria?>(null) + Categoria.entries, categoria,
+                            { it?.nome ?: "Ogni categoria" }
+                        ) { categoria = it }
+                    )
+                )
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), Arrangement.SpaceBetween) {
                 Text(
@@ -151,7 +149,7 @@ fun MovimentiScreen(viewModel: MovimentiViewModel = viewModel()) {
                 )
             }
             val gruppi = visibili.groupBy { YearMonth.from(it.data) }
-            LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = 128.dp)) {
                 gruppi.forEach { (periodo, voci) ->
                     item(key = periodo.toString()) {
                         Text(
@@ -171,17 +169,15 @@ fun MovimentiScreen(viewModel: MovimentiViewModel = viewModel()) {
         }
         SnackbarHost(
             avvisi,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp)
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp)
         )
-        FloatingActionButton(
+        BottoneAggiungi(
             onClick = {
                 selezionato = null
                 dialogoAperto = true
             },
-            containerColor = Azzurro,
-            contentColor = Inchiostro,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
-        ) { Text("+", fontSize = 28.sp) }
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 52.dp)
+        )
     }
 
     if (ricorrentiAperti) {
@@ -265,74 +261,61 @@ private fun DialogoMovimento(
     Foglio(
         if (iniziale == null) "Nuovo movimento" else "Modifica movimento",
         onChiudi,
-        testata = { CampoImporto(importo) { importo = it } }
-    ) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            TipoMovimento.entries.forEachIndexed { indice, voce ->
-                SegmentedButton(
-                    selected = tipo == voce,
-                    onClick = { tipo = voce },
-                    shape = SegmentedButtonDefaults.itemShape(indice, TipoMovimento.entries.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = if (voce == TipoMovimento.SPESA) Azzurro else Verde,
-                        activeContentColor = Inchiostro
-                    )
-                ) { Text(if (voce == TipoMovimento.SPESA) "Spesa" else "Entrata") }
-            }
+        onElimina = iniziale?.let { { onElimina(it) } },
+        testata = {
+            SelettoreTipo(tipo) { tipo = it }
+            CampoImporto(importo) { importo = it }
         }
-        Campo(descrizione, { descrizione = it }, "Descrizione")
-        val suggerimenti = if (iniziale != null || descrizione.isBlank()) emptyList() else
+    ) {
+        val proposte = if (iniziale != null) emptyList() else
             precedenti
-                .filter {
-                    it.tipo == tipo &&
-                            it.descrizione.startsWith(descrizione.trim(), ignoreCase = true) &&
-                            !it.descrizione.equals(descrizione, ignoreCase = true)
-                }
+                .filter { it.tipo == tipo }
                 .groupBy { it.descrizione.lowercase() }
                 .values
                 .sortedByDescending { it.size }
-                .take(4)
                 .map { it.first() }
-        if (suggerimenti.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                suggerimenti.forEach { voce ->
-                    SuggestionChip(
-                        onClick = {
-                            descrizione = voce.descrizione
-                            categoria = voce.categoria
-                        },
-                        label = { Text(voce.descrizione) }
-                    )
+        CampoCompletamento(
+            descrizione,
+            { testo ->
+                descrizione = testo
+                proposte.firstOrNull { it.descrizione.equals(testo, ignoreCase = true) }
+                    ?.let { categoria = it.categoria }
+            },
+            "Descrizione",
+            proposte.map { it.descrizione }
+        )
+
+        BloccoRighe {
+            if (tipo == TipoMovimento.SPESA) {
+                RigaMenu("Categoria", categoria.nome, Categoria.entries, { it.nome }) {
+                    categoria = it
                 }
+                Separatore()
             }
-        }
-        if (tipo == TipoMovimento.SPESA) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Categoria.entries.forEach { voce ->
-                    FilterChip(categoria == voce, { categoria = voce }, { Text(voce.nome) })
-                }
+            val valoreData = when (data) {
+                oggi -> "Oggi"
+                oggi.minusDays(1) -> "Ieri"
+                else -> data.format(formatoData)
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(data == oggi, { data = oggi }, { Text("Oggi") })
-            FilterChip(data == oggi.minusDays(1), { data = oggi.minusDays(1) }, { Text("Ieri") })
-            val altra = data != oggi && data != oggi.minusDays(1)
-            FilterChip(
-                altra,
-                { scegliData = true },
-                { Text(if (altra) data.format(formatoData) else "Altra data") }
-            )
-        }
-        if (iniziale == null) {
-            Row(
-                Modifier.fillMaxWidth(),
-                Arrangement.SpaceBetween,
-                Alignment.CenterVertically
+            RigaMenu(
+                "Data", valoreData, listOf(0, 1, 2),
+                { listOf("Oggi", "Ieri", "Altra data…")[it] }
             ) {
-                Text("Ripeti ogni mese")
-                Switch(checked = ripeti, onCheckedChange = { ripeti = it })
+                when (it) {
+                    0 -> data = oggi
+                    1 -> data = oggi.minusDays(1)
+                    else -> scegliData = true
+                }
+            }
+            if (iniziale == null) {
+                Separatore()
+                RigaMenu(
+                    "Ripeti", if (ripeti) "Ogni mese" else "Mai", listOf(false, true),
+                    { if (it) "Ogni mese" else "Mai" }
+                ) { ripeti = it }
             }
         }
+
         BottonePrincipale("Salva", attivo = centesimi != null && descrizione.isNotBlank()) {
             onSalva(
                 Movimento(
@@ -346,7 +329,6 @@ private fun DialogoMovimento(
                 ripeti
             )
         }
-        if (iniziale != null) BottoneElimina(chiediConferma = false) { onElimina(iniziale) }
     }
 
     if (scegliData) {

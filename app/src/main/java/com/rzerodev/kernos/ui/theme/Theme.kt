@@ -41,16 +41,16 @@ private val Scuro = darkColorScheme(
     onPrimaryContainer = Inchiostro,
     secondaryContainer = Color(0xFF1C4654),
     onSecondaryContainer = Color(0xFFD5F1FB),
-    background = Color(0xFF07171D),
-    onBackground = Color(0xFFE3EFF2),
-    surface = Color(0xFF07171D),
-    onSurface = Color(0xFFE3EFF2),
-    onSurfaceVariant = Color(0xFF93ADB5),
-    surfaceContainerLow = Color(0xFF0E252D),
-    surfaceContainer = Color(0xFF0E252D),
-    surfaceContainerHigh = Color(0xFF12303A),
-    surfaceContainerHighest = Color(0xFF173945),
-    outlineVariant = Color(0xFF1D3A44)
+    background = Color(0xFF0F1213),
+    onBackground = Color(0xFFE8EEF0),
+    surface = Color(0xFF0F1213),
+    onSurface = Color(0xFFE8EEF0),
+    onSurfaceVariant = Color(0xFF9AA8AD),
+    surfaceContainerLow = Color(0xFF1A1F21),
+    surfaceContainer = Color(0xFF1A1F21),
+    surfaceContainerHigh = Color(0xFF22282B),
+    surfaceContainerHighest = Color(0xFF1A1F21),
+    outlineVariant = Color(0xFF2A3134)
 )
 
 @Composable

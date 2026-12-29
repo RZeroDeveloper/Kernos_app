@@ -55,6 +55,7 @@ fun ImpostazioniScreen(
 ) {
     val activity = LocalActivity.current as FragmentActivity
     val disponibile = puoAutenticare(activity)
+    var scriviLimite by remember { mutableStateOf(false) }
     val sceltaFile = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -71,14 +72,14 @@ fun ImpostazioniScreen(
     val apriBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) backup.apriBackup(uri) }
+    val sceltaCartella = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> if (uri != null) impostazioni.impostaCartellaBackup(uri) }
 
     fun apriSelettore(azione: () -> Unit) {
         impostazioni.ignoraProssimaUscita()
         azione()
     }
-    val sceltaCartella = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri -> if (uri != null) impostazioni.impostaCartellaBackup(uri) }
     BackHandler(onBack = onIndietro)
     ConfermaRipristino(backup, impostazioni)
 
@@ -91,7 +92,10 @@ fun ImpostazioniScreen(
             Testata("Impostazioni", onIndietro = onIndietro)
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Gruppo("Aspetto") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        Modifier.padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Tema.entries.forEach { tema ->
                             AnteprimaTema(
                                 tema = tema,
@@ -104,7 +108,7 @@ fun ImpostazioniScreen(
                 }
                 Gruppo("Sicurezza") {
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
                         Arrangement.spacedBy(16.dp),
                         Alignment.CenterVertically
                     ) {
@@ -113,7 +117,8 @@ fun ImpostazioniScreen(
                             Text(
                                 if (disponibile) "Richiesta all'apertura dell'app"
                                 else "Prima imposta un'impronta o un PIN nel telefono",
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Switch(
@@ -128,69 +133,81 @@ fun ImpostazioniScreen(
                         )
                     }
                 }
-                Gruppo("Limite di spesa mensile") {
-                    var testo by remember(impostazioni.limite) {
-                        mutableStateOf(
-                            if (impostazioni.limite > 0) centesimiInTesto(impostazioni.limite) else ""
-                        )
-                    }
-                    val valore = if (testo.isBlank()) 0L else testoInCentesimi(testo)
-                    Campo(testo, { testo = it }, "Importo in euro", numerico = true)
-                    TextButton(
-                        enabled = valore != null && valore != impostazioni.limite,
-                        onClick = {
-                            impostazioni.impostaLimite(valore!!)
-                            Toast.makeText(activity, "Limite aggiornato", Toast.LENGTH_SHORT).show()
-                        }
-                    ) { Text("Salva limite") }
-                    Text(
-                        "Lascia vuoto per non avere un limite",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                Gruppo("Spese") {
+                    RigaScelta(
+                        "Limite mensile",
+                        if (impostazioni.limite > 0) formattaEuro(impostazioni.limite)
+                        else "Nessuno"
+                    ) { scriviLimite = true }
                 }
                 Gruppo("Backup automatico") {
-                    Voce(
+                    RigaScelta(
                         "Cartella",
                         impostazioni.backupCartella
                             ?.let { Uri.decode(it).substringAfterLast(':').ifBlank { "Scelta" } }
-                            ?: "Tocca per sceglierne una"
+                            ?: "Scegli"
                     ) { apriSelettore { sceltaCartella.launch(null) } }
-                    Text("Ogni quanto")
-                    FiltroMenu(
-                        listOf(0, 1, 7, 30), impostazioni.backupGiorni,
-                        {
-                            when (it) {
-                                1 -> "Ogni giorno"
-                                7 -> "Ogni settimana"
-                                30 -> "Ogni 30 giorni"
-                                else -> "Mai"
-                            }
+                    Separatore()
+                    val frequenza: (Int) -> String = {
+                        when (it) {
+                            1 -> "Ogni giorno"
+                            7 -> "Ogni settimana"
+                            30 -> "Ogni 30 giorni"
+                            else -> "Mai"
                         }
+                    }
+                    RigaMenu(
+                        "Ogni quanto", frequenza(impostazioni.backupGiorni),
+                        listOf(0, 1, 7, 30), frequenza
                     ) { impostazioni.impostaFrequenzaBackup(it) }
+                    Separatore()
                     Text(
                         if (impostazioni.backupUltimo == 0L) "Nessun backup automatico finora"
                         else "Ultimo: " +
                                 LocalDate.ofEpochDay(impostazioni.backupUltimo).format(formatoData),
-                        style = MaterialTheme.typography.bodySmall
+                        Modifier.padding(vertical = 14.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Gruppo("Dati") {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Voce("Importa CSV", "Aggiunge i movimenti esportati da Excel") {
-                            apriSelettore { sceltaFile.launch(arrayOf("*/*")) }
-                        }
-                        Voce("Esporta CSV", "Solo i movimenti, per aprirli in Excel") {
-                            apriSelettore { esportaCsv.launch("kernos-${LocalDate.now()}.csv") }
-                        }
-                        Voce("Salva backup", "Movimenti, desideri e tag in un file") {
-                            apriSelettore { salvaBackup.launch("kernos-${LocalDate.now()}.json") }
-                        }
-                        Voce("Ripristina backup", "Sostituisce i dati presenti nell'app") {
-                            apriSelettore { apriBackup.launch(arrayOf("*/*")) }
-                        }
+                    Voce("Importa CSV", "Aggiunge i movimenti esportati da Excel") {
+                        apriSelettore { sceltaFile.launch(arrayOf("*/*")) }
+                    }
+                    Separatore()
+                    Voce("Esporta CSV", "Solo i movimenti, per aprirli in Excel") {
+                        apriSelettore { esportaCsv.launch("kernos-${LocalDate.now()}.csv") }
+                    }
+                    Separatore()
+                    Voce("Salva backup", "Movimenti, desideri e tag in un file") {
+                        apriSelettore { salvaBackup.launch("kernos-${LocalDate.now()}.json") }
+                    }
+                    Separatore()
+                    Voce("Ripristina backup", "Sostituisce i dati presenti nell'app") {
+                        apriSelettore { apriBackup.launch(arrayOf("*/*")) }
                     }
                 }
                 Gruppo("Aggiornamenti") { VoceAggiornamenti() }
+            }
+        }
+    }
+
+    if (scriviLimite) {
+        var testo by remember {
+            mutableStateOf(
+                if (impostazioni.limite > 0) centesimiInTesto(impostazioni.limite) else ""
+            )
+        }
+        val valore = if (testo.isBlank()) 0L else testoInCentesimi(testo)
+        Foglio(
+            "Limite mensile",
+            { scriviLimite = false },
+            testata = { CampoImporto(testo) { testo = it } }
+        ) {
+            Text("Lascia vuoto per non avere un limite")
+            BottonePrincipale("Salva", attivo = valore != null) {
+                impostazioni.impostaLimite(valore!!)
+                scriviLimite = false
             }
         }
     }
@@ -215,9 +232,20 @@ private fun ConfermaRipristino(backup: BackupViewModel, impostazioni: Impostazio
 
 @Composable
 private fun Voce(titolo: String, descrizione: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp)) {
-        Text(titolo, style = MaterialTheme.typography.titleMedium)
-        Text(descrizione, style = MaterialTheme.typography.bodySmall)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+        Arrangement.spacedBy(16.dp),
+        Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(titolo)
+            Text(
+                descrizione,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -225,21 +253,14 @@ private fun Voce(titolo: String, descrizione: String, onClick: () -> Unit) {
 private fun Gruppo(titolo: String, contenuto: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(titolo, style = MaterialTheme.typography.titleLarge)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(16.dp),
-            content = contenuto
-        )
+        BloccoRighe(contenuto)
     }
 }
 
 @Composable
 private fun AnteprimaTema(tema: Tema, scelto: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val chiaro = Color.White
-    val scuro = Color(0xFF07171D)
+    val scuro = Color(0xFF0F1213)
     Column(
         modifier.selectable(selected = scelto, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,

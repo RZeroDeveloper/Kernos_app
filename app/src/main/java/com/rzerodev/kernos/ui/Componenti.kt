@@ -98,12 +98,13 @@ fun Testata(
     }
 }
 
-/** Pannello dal basso con testata scura */
+/** Pannello dal basso con l'isola in alto */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Foglio(
     titolo: String,
     onChiudi: () -> Unit,
+    onElimina: (() -> Unit)? = null,
     testata: @Composable ColumnScope.() -> Unit = {},
     contenuto: @Composable ColumnScope.() -> Unit
 ) {
@@ -111,20 +112,41 @@ fun Foglio(
         onDismissRequest = onChiudi,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.background,
         dragHandle = null
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding()) {
             Column(
-                Modifier.fillMaxWidth().background(Inchiostro).padding(24.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Inchiostro,
+                        RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
+                    )
+                    .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(titolo, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(titolo, color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    if (onElimina != null) {
+                        IconButton(
+                            onClick = onElimina,
+                            modifier = Modifier.align(Alignment.CenterEnd)
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_cestino),
+                                contentDescription = "Elimina",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                }
                 testata()
             }
             Column(
-                Modifier.padding(24.dp).navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier.padding(20.dp).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = contenuto
             )
         }

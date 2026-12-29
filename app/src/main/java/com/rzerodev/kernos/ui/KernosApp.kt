@@ -17,6 +17,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.rzerodev.kernos.ui.theme.Azzurro
+import com.rzerodev.kernos.ui.theme.Inchiostro
 import com.rzerodev.kernos.R
 
 @Composable
@@ -29,9 +36,14 @@ fun KernosApp() {
         return
     }
 
+    IconeNavigazioneChiare()
+
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                modifier = Modifier.clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
+                containerColor = Inchiostro
+            ) {
                 listOf(
                     R.drawable.ic_riepilogo to "Riepilogo",
                     R.drawable.ic_movimenti to "Movimenti",
@@ -42,14 +54,20 @@ fun KernosApp() {
                             selected = sezione == indice,
                             onClick = { sezione = indice },
                             icon = { Icon(painterResource(icona), contentDescription = null) },
-                            label = { Text(nome) }
+                            label = { Text(nome) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Inchiostro,
+                                selectedTextColor = Color.White,
+                                indicatorColor = Azzurro,
+                                unselectedIconColor = Color(0xFF8FB0BB),
+                                unselectedTextColor = Color(0xFF8FB0BB)
+                            )
                         )
                     }
             }
         }
     ) { padding ->
-        // Solo il margine in basso: quello in alto lo gestisce ogni schermata
-        val basso = PaddingValues(bottom = padding.calculateBottomPadding())
+        val basso = PaddingValues(bottom = padding.calculateBottomPadding() - 32.dp)
         Box(Modifier.padding(basso).consumeWindowInsets(basso)) {
             when (sezione) {
                 0 -> RiepilogoScreen(onImpostazioni = { impostazioniAperte = true })

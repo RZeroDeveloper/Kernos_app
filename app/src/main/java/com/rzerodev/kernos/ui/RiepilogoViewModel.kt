@@ -20,7 +20,8 @@ data class TotaleMese(val entrate: Long = 0, val spese: Long = 0)
 data class Riepilogo(
     val anni: List<Int> = emptyList(),
     val anno: Int? = null,
-    val mese: Int? = null,
+    /** Mesi selezionati, vuoto = tutti */
+    val scelti: Set<Int> = emptySet(),
     val spese: Long = 0,
     val entrate: Long = 0,
     val andamento: List<PuntoSaldo> = emptyList(),
@@ -36,19 +37,25 @@ class RiepilogoViewModel(application: Application) : AndroidViewModel(applicatio
 
     // null significa "Tutti"
     private val anno = MutableStateFlow<Int?>(LocalDate.now().year)
-    private val mese = MutableStateFlow<Int?>(null)
+    private val scelti = MutableStateFlow<Set<Int>>(emptySet())
 
-    val stato = combine(dao.tutti(), anno, mese) { movimenti, a, m ->
+    val stato = combine(dao.tutti(), anno, scelti) { movimenti, a, m ->
         calcola(movimenti, a, m)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Riepilogo())
 
     fun scegliAnno(valore: Int?) { anno.value = valore }
-    fun scegliMese(valore: Int?) { mese.value = valore }
 
-    private fun calcola(tutti: List<Movimento>, a: Int?, m: Int?): Riepilogo {
-        val filtrati = tutti.filter {
-            (a == null || it.data.year == a) && (m == null || it.data.monthValue == m)
-        }
+    fun alternaMese(mese: Int) {
+        scelti.value = if (mese in scelti.value) scelti.value - mese else scelti.value + mese
+    }
+
+    fun azzeraMesi() { scelti.value = emptySet() }
+
+    private fun calcola(tutti: List<Movimento>, a: Int?, m: Set<Int>): Riepilogo {
+        val delPeriodo = tutti.filter { a == null || it.data.year == a }
+        val filtrati = delPeriodo.filter { m.isEmpty() || it.data.monthValue in m }
+        val spese = filtrati.filter { it.tipo == TipoMovimento.SPESA }
+
         var progressivo = 0L
         val andamento = filtrati
             .groupBy { it.data }
@@ -60,12 +67,8 @@ class RiepilogoViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 PuntoSaldo(data, progressivo)
             }
-        val anni = (tutti.map { it.data.year } + LocalDate.now().year)
-            .distinct()
-            .sorted()
 
-        // Il grafico dei mesi ignora il filtro del mese, così si può cambiare
-        val delPeriodo = tutti.filter { a == null || it.data.year == a }
+        // Il grafico dei mesi ignora la selezione, così si può cambiare
         val mesi = (1..12).map { numero ->
             val delMese = delPeriodo.filter { it.data.monthValue == numero }
             TotaleMese(
@@ -77,22 +80,18 @@ class RiepilogoViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         return Riepilogo(
-            mesi = mesi,
-            categorie = filtrati.filter { it.tipo == TipoMovimento.SPESA }
-                .groupBy { it.categoria }
-                .map { (categoria, voci) -> categoria to voci.sumOf { it.importoCentesimi } }
-                .sortedByDescending { it.second },
-            speseMaggiori = filtrati.filter { it.tipo == TipoMovimento.SPESA }
-                .sortedByDescending { it.importoCentesimi }
-                .take(5),
-            anni = anni,
+            anni = (tutti.map { it.data.year } + LocalDate.now().year).distinct().sorted(),
             anno = a,
-            mese = m,
-            spese = filtrati.filter { it.tipo == TipoMovimento.SPESA }
-                .sumOf { it.importoCentesimi },
+            scelti = m,
+            spese = spese.sumOf { it.importoCentesimi },
             entrate = filtrati.filter { it.tipo == TipoMovimento.ENTRATA }
                 .sumOf { it.importoCentesimi },
-            andamento = andamento
+            andamento = andamento,
+            mesi = mesi,
+            speseMaggiori = spese.sortedByDescending { it.importoCentesimi }.take(5),
+            categorie = spese.groupBy { it.categoria }
+                .map { (categoria, voci) -> categoria to voci.sumOf { it.importoCentesimi } }
+                .sortedByDescending { it.second }
         )
     }
 }

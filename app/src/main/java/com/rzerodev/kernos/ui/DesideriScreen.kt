@@ -103,19 +103,20 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
                     style = MaterialTheme.typography.displayMedium
                 )
                 Text("Il tuo saldo è " + formattaEuro(saldo), color = Azzurro)
-            }
-            Row(
-                Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(!acquistati, { acquistati = false }, { Text("Da comprare") })
-                FilterChip(acquistati, { acquistati = true }, { Text("Acquistati") })
-                FiltroMenu(listOf<String?>(null) + tuttiITag, filtroAttivo, { it ?: "Ogni tag" }) {
-                    filtro = it
+                BarraFiltri(
+                    listOf(
+                        voceFiltro(
+                            listOf<String?>(null) + tuttiITag, filtroAttivo, { it ?: "Ogni tag" }
+                        ) { filtro = it },
+                        voceFiltro(
+                            listOf("Priorità", "Nome", "Meno cari", "Più cari"), ordine, { it },
+                            attivo = ordine != "Priorità"
+                        ) { ordine = it }
+                    )
+                ) {
+                    Pillola("Da comprare", !acquistati) { acquistati = false }
+                    Pillola("Acquistati", acquistati) { acquistati = true }
                 }
-                FiltroMenu(listOf("Priorità", "Nome", "Meno cari", "Più cari"), ordine, { it }) { ordine = it }
             }
             if (visibili.isEmpty()) {
                 StatoVuoto(
@@ -125,7 +126,7 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
                 )
             }
             LazyColumn(
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 128.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 val gruppi = visibili.groupBy { it.desiderio.lista }
@@ -232,17 +233,15 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
         }
         SnackbarHost(
             avvisi,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp)
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp)
         )
-        FloatingActionButton(
+        BottoneAggiungi(
             onClick = {
                 selezionato = null
                 dialogoAperto = true
             },
-            containerColor = Azzurro,
-            contentColor = Inchiostro,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
-        ) { Text("+", fontSize = 28.sp) }
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 52.dp)
+        )
     }
 
     if (dialogoAperto) {
@@ -296,37 +295,39 @@ private fun DialogoDesiderio(
     var tag by remember {
         mutableStateOf(iniziale?.tag?.joinToString(", ") { it.nome } ?: "")
     }
+    var nuovaLista by remember { mutableStateOf(false) }
+    var scriviTag by remember { mutableStateOf(false) }
+    var scriviNote by remember { mutableStateOf(false) }
     val centesimi = testoInCentesimi(prezzo)
 
     Foglio(
         if (esistente == null) "Nuovo desiderio" else "Modifica desiderio",
         onChiudi,
+        onElimina = esistente?.let { { onElimina(it) } },
         testata = { CampoImporto(prezzo) { prezzo = it } }
     ) {
         Campo(nome, { nome = it }, "Nome")
-        Text("Priorità", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(2, 1, 0).forEach { livello ->
-                FilterChip(
-                    priorita == livello,
-                    { priorita = livello },
-                    { Text(nomePriorita(livello)) }
-                )
+
+        BloccoRighe {
+            RigaMenu("Priorità", nomePriorita(priorita), listOf(2, 1, 0), ::nomePriorita) {
+                priorita = it
             }
-        }
-        Campo(note, { note = it }, "Note", righe = 3)
-        Campo(lista, { lista = it }, "Lista (es. Setup PC)")
-        if (liste.isNotEmpty()) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Separatore()
+            // "" = nessuna lista, null = creane una nuova
+            val vociLista: List<String?> = (listOf("") + liste + lista).distinct() + null
+            RigaMenu(
+                "Lista", lista.ifEmpty { "Nessuna" }, vociLista,
+                { if (it == null) "Nuova lista…" else it.ifEmpty { "Nessuna" } }
             ) {
-                liste.forEach { voce ->
-                    FilterChip(lista == voce, { lista = if (lista == voce) "" else voce }, { Text(voce) })
-                }
+                if (it == null) nuovaLista = true else lista = it
+            }
+            Separatore()
+            RigaScelta("Tag", tag.ifBlank { "Aggiungi" }) { scriviTag = true }
+            Separatore()
+            RigaScelta("Note", note.ifBlank { "Aggiungi" }.replace('\n', ' ')) {
+                scriviNote = true
             }
         }
-        Campo(tag, { tag = it }, "Tag (separati da virgola)")
 
         BottonePrincipale("Salva", attivo = nome.isNotBlank() && centesimi != null) {
             onSalva(
@@ -337,12 +338,34 @@ private fun DialogoDesiderio(
                     note = note.trim(),
                     acquistato = esistente?.acquistato ?: false,
                     priorita = priorita,
-                    lista = liste.firstOrNull { it.equals(lista.trim(), ignoreCase = true) } ?: lista.trim()
+                    lista = liste.firstOrNull { it.equals(lista.trim(), ignoreCase = true) }
+                        ?: lista.trim()
                 ),
                 tag.split(",")
             )
         }
-        if (esistente != null) BottoneElimina(chiediConferma = false) { onElimina(esistente) }
+    }
+
+    if (nuovaLista) {
+        DialogoTesto(
+            "Nuova lista", "",
+            onConferma = { lista = it; nuovaLista = false },
+            onChiudi = { nuovaLista = false }
+        )
+    }
+    if (scriviTag) {
+        DialogoTesto(
+            "Tag (separati da virgola)", tag,
+            onConferma = { tag = it; scriviTag = false },
+            onChiudi = { scriviTag = false }
+        )
+    }
+    if (scriviNote) {
+        DialogoTesto(
+            "Note", note, righe = 3,
+            onConferma = { note = it; scriviNote = false },
+            onChiudi = { scriviNote = false }
+        )
     }
 }
 

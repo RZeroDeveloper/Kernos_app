@@ -29,23 +29,23 @@ import androidx.compose.ui.unit.dp
 import com.rzerodev.kernos.ui.theme.Azzurro
 import com.rzerodev.kernos.ui.theme.Verde
 
-/** Entrate e spese dei 12 mesi: toccando un mese si filtra, ritoccandolo si torna a tutti */
+/** Entrate e spese dei 12 mesi: ogni tocco aggiunge o toglie un mese */
 @Composable
-fun GraficoMesi(mesi: List<TotaleMese>, scelto: Int?, onScegli: (Int?) -> Unit) {
+fun GraficoMesi(mesi: List<TotaleMese>, scelti: Set<Int>, onAlterna: (Int) -> Unit) {
     val massimo = mesi.maxOf { maxOf(it.entrate, it.spese) }.coerceAtLeast(1)
     Row(Modifier.fillMaxWidth()) {
         mesi.forEachIndexed { indice, totale ->
             val mese = indice + 1
-            val attivo = scelto == null || scelto == mese
+            val attivo = scelti.isEmpty() || mese in scelti
             Column(
                 Modifier
                     .weight(1f)
                     .clip(CircleShape)
                     .background(
-                        if (scelto == mese) MaterialTheme.colorScheme.secondaryContainer
+                        if (mese in scelti) MaterialTheme.colorScheme.secondaryContainer
                         else Color.Transparent
                     )
-                    .clickable { onScegli(if (scelto == mese) null else mese) }
+                    .clickable { onAlterna(mese) }
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)

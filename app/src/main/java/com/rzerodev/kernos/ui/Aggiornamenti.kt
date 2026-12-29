@@ -3,9 +3,11 @@ package com.rzerodev.kernos.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,11 +95,10 @@ fun VoceAggiornamenti() {
     var cercando by remember { mutableStateOf(false) }
 
     Column {
-        Text("Versione installata: $attuale" + (data?.let { " ($it)" } ?: ""))
-        if (messaggio.isNotEmpty()) Text(messaggio)
-        TextButton(
-            enabled = !cercando,
-            onClick = {
+        RigaScelta("Versione $attuale", data ?: "") {}
+        Separatore()
+        RigaScelta("Cerca aggiornamenti", "") {
+            if (!cercando) {
                 cercando = true
                 nuova = null
                 messaggio = "Controllo in corso…"
@@ -108,18 +109,20 @@ fun VoceAggiornamenti() {
                                 nuova = it
                                 messaggio = "Disponibile la versione ${it.nome}"
                             } else {
-                                messaggio = "Hai già l'ultima versione ($attuale)"
+                                messaggio = "Hai già l'ultima versione"
                             }
                         }
                         .onFailure { messaggio = "Impossibile controllare gli aggiornamenti" }
                     cercando = false
                 }
             }
-        ) { Text("Cerca aggiornamenti") }
-        nuova?.let { versione ->
-            Button(onClick = {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(versione.apk)))
-            }) { Text("Scarica") }
         }
+        if (messaggio.isNotEmpty()) Text(messaggio)
+        nuova?.let { versione ->
+            BottonePrincipale("Scarica") {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(versione.apk)))
+            }
+        }
+        if (messaggio.isNotEmpty()) Spacer(Modifier.height(14.dp))
     }
 }
