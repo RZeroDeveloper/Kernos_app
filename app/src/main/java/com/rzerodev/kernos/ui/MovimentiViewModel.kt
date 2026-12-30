@@ -50,7 +50,6 @@ class MovimentiViewModel(application: Application) : AndroidViewModel(applicatio
                         frequenza = ripeti
                     )
                 )
-                // Se la data è nel passato, recupera subito i mesi mancanti
                 ricorrenteDao.genera(LocalDate.now())
             }
         }
@@ -58,6 +57,13 @@ class MovimentiViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun eliminaRicorrente(ricorrente: Ricorrente) {
         viewModelScope.launch { ricorrenteDao.elimina(ricorrente) }
+    }
+
+    fun aggiornaRicorrente(ricorrente: Ricorrente) {
+        viewModelScope.launch {
+            ricorrenteDao.aggiorna(ricorrente)
+            ricorrenteDao.genera(LocalDate.now())
+        }
     }
 
     fun importa(uri: Uri, onEsito: (String) -> Unit) {

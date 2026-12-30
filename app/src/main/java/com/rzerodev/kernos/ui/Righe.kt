@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,17 +42,23 @@ import com.rzerodev.kernos.ui.theme.Azzurro
 import com.rzerodev.kernos.ui.theme.Inchiostro
 import com.rzerodev.kernos.ui.theme.Verde
 
+/** Tendina aperta nel riquadro, indicata dalla sua etichetta */
+private val LocalMenuAperto = compositionLocalOf<MutableState<String?>?> { null }
+
 /** Riquadro che raccoglie le righe di scelta */
 @Composable
 fun BloccoRighe(contenuto: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 18.dp),
-        content = contenuto
-    )
+    val menuAperto = remember { mutableStateOf<String?>(null) }
+    CompositionLocalProvider(LocalMenuAperto provides menuAperto) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = 18.dp),
+            content = contenuto
+        )
+    }
 }
 
 @Composable
@@ -90,10 +96,13 @@ fun <T> RigaMenu(
     nome: (T) -> String,
     onScegli: (T) -> Unit
 ) {
-    var aperto by remember { mutableStateOf(false) }
+    val condiviso = LocalMenuAperto.current
+    val proprio = remember { mutableStateOf<String?>(null) }
+    val stato = condiviso ?: proprio
+    val aperto = stato.value == etichetta
     val colonne = voci.size.coerceIn(1, 3)
     Column {
-        RigaScelta(etichetta, valore) { aperto = !aperto }
+        RigaScelta(etichetta, valore) { stato.value = if (aperto) null else etichetta }
         AnimatedVisibility(aperto) {
             Column(
                 Modifier.padding(bottom = 14.dp),
@@ -113,7 +122,7 @@ fun <T> RigaMenu(
                                         else MaterialTheme.colorScheme.surfaceContainerHigh
                                     )
                                     .selectable(selected = attiva, role = Role.RadioButton) {
-                                        aperto = false
+                                        stato.value = null
                                         onScegli(voce)
                                     }
                                     .padding(horizontal = 8.dp),

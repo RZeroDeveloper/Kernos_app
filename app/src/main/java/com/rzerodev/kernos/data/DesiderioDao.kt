@@ -53,20 +53,42 @@ interface DesiderioDao {
     suspend fun segnaAcquistato(id: Long, importo: Long): Int
 
     @Insert
-    suspend fun inserisciMovimento(movimento: Movimento)
+    suspend fun inserisciMovimento(movimento: Movimento): Long
+
+    @Query("UPDATE desideri SET movimentoId = :movimentoId WHERE id = :id")
+    suspend fun collegaSpesa(id: Long, movimentoId: Long)
 
     @Transaction
-    suspend fun acquista(desiderio: Desiderio, importoCentesimi: Long, data: LocalDate) {
+    suspend fun acquista(desiderio: Desiderio, importoCentesimi: Long, data: LocalDate, categoria: Categoria) {
         if (segnaAcquistato(desiderio.id, importoCentesimi) == 1) {
-            inserisciMovimento(
+            val movimentoId = inserisciMovimento(
                 Movimento(
                     tipo = TipoMovimento.SPESA,
                     data = data,
                     importoCentesimi = importoCentesimi,
                     descrizione = desiderio.nome,
-                    categoria = Categoria.SHOPPING
+                    categoria = categoria
                 )
             )
+            collegaSpesa(desiderio.id, movimentoId)
         }
+    }
+
+    /** Serve per gli acquisti fatti prima del collegamento */
+    @Query("SELECT id FROM movimenti WHERE tipo = 'SPESA' AND descrizione = :nome AND importoCentesimi = :importo ORDER BY data DESC, id DESC LIMIT 1")
+    suspend fun cercaSpesa(nome: String, importo: Long): Long?
+
+    @Query("DELETE FROM movimenti WHERE id = :id")
+    suspend fun eliminaSpesa(id: Long)
+
+    @Query("UPDATE desideri SET acquistato = 0, movimentoId = NULL WHERE id = :id")
+    suspend fun segnaDaComprare(id: Long)
+
+    @Transaction
+    suspend fun annullaAcquisto(desiderio: Desiderio) {
+        val movimentoId = desiderio.movimentoId
+            ?: cercaSpesa(desiderio.nome, desiderio.prezzoCentesimi)
+        movimentoId?.let { eliminaSpesa(it) }
+        segnaDaComprare(desiderio.id)
     }
 }

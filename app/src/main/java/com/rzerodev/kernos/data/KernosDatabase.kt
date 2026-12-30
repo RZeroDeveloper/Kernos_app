@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Movimento::class, Desiderio::class, Tag::class, DesiderioTag::class, Ricorrente::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -21,6 +21,11 @@ abstract class KernosDatabase : RoomDatabase() {
     abstract fun ricorrenteDao(): RicorrenteDao
 
     companion object {
+        private val DA_6_A_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE desideri ADD COLUMN movimentoId INTEGER")
+            }
+        }
         private val DA_5_A_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE ricorrenti ADD COLUMN frequenza TEXT NOT NULL DEFAULT 'MENSILE'")
@@ -66,7 +71,7 @@ abstract class KernosDatabase : RoomDatabase() {
                     context.applicationContext,
                     KernosDatabase::class.java,
                     "kernos.db"
-                ).addMigrations(DA_1_A_2, DA_2_A_3, DA_3_A_4, DA_4_A_5, DA_5_A_6).build().also { istanza = it }
+                ).addMigrations(DA_1_A_2, DA_2_A_3, DA_3_A_4, DA_4_A_5, DA_5_A_6, DA_6_A_7).build().also { istanza = it }
             }
     }
 }

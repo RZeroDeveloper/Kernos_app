@@ -3,6 +3,7 @@ package com.rzerodev.kernos.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.rzerodev.kernos.data.Categoria
 import com.rzerodev.kernos.data.Desiderio
 import com.rzerodev.kernos.data.KernosDatabase
 import com.rzerodev.kernos.data.TipoMovimento
@@ -39,9 +40,13 @@ class DesideriViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { dao.elimina(desiderio) }
     }
 
-    fun acquista(desiderio: Desiderio, importoCentesimi: Long) {
+    fun acquista(desiderio: Desiderio, importoCentesimi: Long, categoria: Categoria) {
         viewModelScope.launch {
-            dao.acquista(desiderio, importoCentesimi, LocalDate.now())
+            dao.acquista(desiderio, importoCentesimi, LocalDate.now(), categoria)
         }
+    }
+
+    fun annullaAcquisto(desiderio: Desiderio) {
+        viewModelScope.launch { dao.annullaAcquisto(desiderio) }
     }
 }

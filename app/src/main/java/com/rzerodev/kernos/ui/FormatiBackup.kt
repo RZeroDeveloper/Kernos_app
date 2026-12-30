@@ -51,6 +51,7 @@ fun creaJson(dati: DatiBackup): String = JSONObject()
             .put("acquistato", it.acquistato)
             .put("priorita", it.priorita)
             .put("lista", it.lista)
+            .put("movimentoId", it.movimentoId)
     })
     .put("tag", dati.tag.inJson { JSONObject().put("id", it.id).put("nome", it.nome) })
     .put("legami", dati.legami.inJson {
@@ -92,7 +93,8 @@ fun leggiJson(testo: String): DatiBackup {
                 note = it.getString("note"),
                 acquistato = it.getBoolean("acquistato"),
                 priorita = it.optInt("priorita", 1),
-                lista = it.optString("lista", "")
+                lista = it.optString("lista", ""),
+                movimentoId = if (it.has("movimentoId")) it.getLong("movimentoId") else null
             )
         },
         tag = radice.lista("tag") { Tag(it.getLong("id"), it.getString("nome")) },

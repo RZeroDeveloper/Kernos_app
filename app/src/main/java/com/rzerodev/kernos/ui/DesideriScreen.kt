@@ -2,7 +2,6 @@ package com.rzerodev.kernos.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,19 +9,25 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,14 +38,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rzerodev.kernos.data.Categoria
 import com.rzerodev.kernos.data.Desiderio
 import com.rzerodev.kernos.data.DesiderioConTag
 import com.rzerodev.kernos.ui.theme.Azzurro
+import com.rzerodev.kernos.ui.theme.Corallo
 import com.rzerodev.kernos.ui.theme.Inchiostro
 import com.rzerodev.kernos.ui.theme.Verde
 import kotlinx.coroutines.launch
@@ -131,99 +139,54 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
             ) {
                 val gruppi = visibili.groupBy { it.desiderio.lista }
                     .toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it.lowercase() })
+
+                val scheda: @Composable (DesiderioConTag) -> Unit = { voce ->
+                    SchedaDesiderio(
+                        voce,
+                        quota = assegnato[voce.desiderio.id] ?: 0L,
+                        onApri = {
+                            selezionato = voce
+                            dialogoAperto = true
+                        },
+                        onCompra = { daAcquistare = voce.desiderio }
+                    )
+                }
+
                 gruppi.forEach { (nomeLista, voci) ->
-                    val aperta = nomeLista in listeAperte
-                    if (nomeLista.isNotEmpty()) {
+                    if (nomeLista.isEmpty()) {
+                        items(voci, key = { it.desiderio.id }) { scheda(it) }
+                    } else {
                         item(key = "lista-$nomeLista") {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(MaterialTheme.shapes.large)
-                                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                                    .clickable {
-                                        listeAperte =
-                                            if (aperta) listeAperte - nomeLista else listeAperte + nomeLista
-                                    }
-                                    .padding(20.dp),
-                                Arrangement.spacedBy(12.dp),
-                                Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    (if (aperta) "▾  " else "▸  ") + nomeLista,
-                                    Modifier.weight(1f),
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                                Text(
-                                    formattaEuro(voci.sumOf { it.desiderio.prezzoCentesimi }),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            }
-                        }
-                    }
-                    items(
-                        if (nomeLista.isEmpty() || aperta) voci else emptyList(),
-                        key = { it.desiderio.id }
-                    ) { voce ->
-                        val d = voce.desiderio
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = if (nomeLista.isEmpty()) 0.dp else 16.dp)
-                                .clip(MaterialTheme.shapes.large)
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .clickable {
-                                    selezionato = voce
-                                    dialogoAperto = true
-                                }
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                                Text(
-                                    d.nome,
-                                    Modifier.weight(1f),
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                                Text(
-                                    formattaEuro(d.prezzoCentesimi),
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                            }
-                            Text(
-                                "Priorità " + nomePriorita(d.priorita).lowercase(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (d.note.isNotBlank()) {
-                                Text(d.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (voce.tag.isNotEmpty()) {
-                                Text(
-                                    voce.tag.joinToString("  ") { "#${it.nome}" },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (!d.acquistato) {
-                                val quota = assegnato[d.id] ?: 0L
-                                val coperto = quota.toFloat() / d.prezzoCentesimi
-                                LinearProgressIndicator(
-                                    progress = { coperto },
-                                    color = if (coperto >= 1f) Verde else Azzurro,
-                                    trackColor = MaterialTheme.colorScheme.outlineVariant,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                        .height(8.dp)
-                                )
+                            val aperta = nomeLista in listeAperte
+                            Column {
+                                val rotazione by animateFloatAsState(if (aperta) 90f else 0f, label = "freccia")
                                 Row(
-                                    Modifier.fillMaxWidth(),
-                                    Arrangement.SpaceBetween,
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.large)
+                                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                                        .clickable {
+                                            listeAperte = if (aperta) listeAperte - nomeLista else listeAperte + nomeLista
+                                        }
+                                        .padding(16.dp),
+                                    Arrangement.spacedBy(14.dp),
                                     Alignment.CenterVertically
                                 ) {
+                                    Bollino(voci.size.toString(), Azzurro)
+                                    Text(nomeLista, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        if (coperto >= 1f) "Il saldo basta"
-                                        else "Mancano " + formattaEuro(d.prezzoCentesimi - quota)
+                                        formattaEuro(voci.sumOf { it.desiderio.prezzoCentesimi }),
+                                        style = MaterialTheme.typography.titleMedium
                                     )
-                                    Button(onClick = { daAcquistare = d }) { Text("Compra") }
+                                    Text("›", Modifier.rotate(rotazione), style = MaterialTheme.typography.headlineSmall)
+                                }
+                                AnimatedVisibility(aperta) {
+                                    Column(
+                                        Modifier.padding(start = 16.dp, top = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        voci.forEach { key(it.desiderio.id) { scheda(it) } }
+                                    }
                                 }
                             }
                         }
@@ -253,6 +216,10 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
                 viewModel.salva(desiderio, tag)
                 dialogoAperto = false
             },
+            onRimetti = {
+                selezionato?.desiderio?.let { viewModel.annullaAcquisto(it) }
+                dialogoAperto = false
+            },
             onElimina = {
                 val tag = selezionato?.tag?.map { voce -> voce.nome }.orEmpty()
                 viewModel.elimina(it)
@@ -268,8 +235,8 @@ fun DesideriScreen(viewModel: DesideriViewModel = viewModel()) {
         DialogoAcquisto(
             desiderio = desiderio,
             onChiudi = { daAcquistare = null },
-            onConferma = {
-                viewModel.acquista(desiderio, it)
+            onConferma = { importo, categoria ->
+                viewModel.acquista(desiderio, importo, categoria)
                 daAcquistare = null
             }
         )
@@ -282,6 +249,7 @@ private fun DialogoDesiderio(
     liste: List<String>,
     onChiudi: () -> Unit,
     onSalva: (Desiderio, List<String>) -> Unit,
+    onRimetti: () -> Unit,
     onElimina: (Desiderio) -> Unit
 ) {
     val esistente = iniziale?.desiderio
@@ -303,7 +271,6 @@ private fun DialogoDesiderio(
     Foglio(
         if (esistente == null) "Nuovo desiderio" else "Modifica desiderio",
         onChiudi,
-        onElimina = esistente?.let { { onElimina(it) } },
         testata = { CampoImporto(prezzo) { prezzo = it } }
     ) {
         Campo(nome, { nome = it }, "Nome")
@@ -313,7 +280,6 @@ private fun DialogoDesiderio(
                 priorita = it
             }
             Separatore()
-            // "" = nessuna lista, null = creane una nuova
             val vociLista: List<String?> = (listOf("") + liste + lista).distinct() + null
             RigaMenu(
                 "Lista", lista.ifEmpty { "Nessuna" }, vociLista,
@@ -329,7 +295,11 @@ private fun DialogoDesiderio(
             }
         }
 
-        BottonePrincipale("Salva", attivo = nome.isNotBlank() && centesimi != null) {
+        BottonePrincipale(
+            "Salva",
+            attivo = nome.isNotBlank() && centesimi != null,
+            onElimina = esistente?.let { { onElimina(it) } }
+        ) {
             onSalva(
                 Desiderio(
                     id = esistente?.id ?: 0,
@@ -339,10 +309,16 @@ private fun DialogoDesiderio(
                     acquistato = esistente?.acquistato ?: false,
                     priorita = priorita,
                     lista = liste.firstOrNull { it.equals(lista.trim(), ignoreCase = true) }
-                        ?: lista.trim()
+                        ?: lista.trim(),
+                    movimentoId = esistente?.movimentoId
                 ),
                 tag.split(",")
             )
+        }
+        if (esistente?.acquistato == true) {
+            TextButton(onClick = onRimetti, modifier = Modifier.fillMaxWidth()) {
+                Text("Rimetti tra i desideri")
+            }
         }
     }
 
@@ -373,9 +349,10 @@ private fun DialogoDesiderio(
 private fun DialogoAcquisto(
     desiderio: Desiderio,
     onChiudi: () -> Unit,
-    onConferma: (Long) -> Unit
+    onConferma: (Long, Categoria) -> Unit
 ) {
     var prezzo by remember { mutableStateOf(centesimiInTesto(desiderio.prezzoCentesimi)) }
+    var categoria by remember { mutableStateOf(Categoria.SHOPPING) }
     val centesimi = testoInCentesimi(prezzo)
 
     Foglio(
@@ -383,8 +360,11 @@ private fun DialogoAcquisto(
         onChiudi,
         testata = { CampoImporto(prezzo) { prezzo = it } }
     ) {
+        BloccoRighe {
+            RigaMenu("Categoria", categoria.nome, Categoria.entries, { it.nome }) { categoria = it }
+        }
         BottonePrincipale("Aggiungi alle spese", attivo = centesimi != null) {
-            onConferma(centesimi!!)
+            onConferma(centesimi!!, categoria)
         }
     }
 }
@@ -393,4 +373,106 @@ private fun nomePriorita(livello: Int) = when (livello) {
     2 -> "Alta"
     0 -> "Bassa"
     else -> "Media"
+}
+
+/** Cerchio a sinistra, come nei movimenti */
+@Composable
+private fun Bollino(testo: String, colore: Color) {
+    Box(
+        Modifier.size(46.dp).background(colore, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(testo, color = Inchiostro, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SchedaDesiderio(
+    voce: DesiderioConTag,
+    quota: Long,
+    onApri: () -> Unit,
+    onCompra: () -> Unit
+) {
+    val d = voce.desiderio
+    val grigio = MaterialTheme.colorScheme.onSurfaceVariant
+    val coperto = quota.toFloat() / d.prezzoCentesimi
+    val basta = quota >= d.prezzoCentesimi
+    val colore = if (d.acquistato || basta) Verde else Azzurro
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onApri)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Bollino(if (d.acquistato) "✓" else "${quota * 100 / d.prezzoCentesimi}%", colore)
+            Column(Modifier.weight(1f)) {
+                Text(d.nome, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Priorità " + nomePriorita(d.priorita).lowercase(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = grigio
+                )
+            }
+            Text(formattaEuro(d.prezzoCentesimi), style = MaterialTheme.typography.titleMedium)
+        }
+
+        if (d.note.isNotBlank()) {
+            Text(
+                d.note,
+                style = MaterialTheme.typography.bodySmall,
+                color = grigio,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (voce.tag.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                voce.tag.forEach {
+                    Text(
+                        it.nome,
+                        Modifier
+                            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        }
+
+        if (!d.acquistato) {
+            Barra(coperto, colore, MaterialTheme.colorScheme.outlineVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (basta) "Il saldo basta"
+                    else "Mancano " + formattaEuro(d.prezzoCentesimi - quota),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = grigio
+                )
+                Button(
+                    onClick = onCompra,
+                    modifier = Modifier.height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colore,
+                        contentColor = Inchiostro
+                    )
+                ) { Text("Compra") }
+            }
+        }
+    }
 }

@@ -2,6 +2,7 @@ package com.rzerodev.kernos.ui
 
 import android.app.Activity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,11 +46,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -104,7 +108,6 @@ fun Testata(
 fun Foglio(
     titolo: String,
     onChiudi: () -> Unit,
-    onElimina: (() -> Unit)? = null,
     testata: @Composable ColumnScope.() -> Unit = {},
     contenuto: @Composable ColumnScope.() -> Unit
 ) {
@@ -129,18 +132,6 @@ fun Foglio(
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(titolo, color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    if (onElimina != null) {
-                        IconButton(
-                            onClick = onElimina,
-                            modifier = Modifier.align(Alignment.CenterEnd)
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_cestino),
-                                contentDescription = "Elimina",
-                                tint = Color.White
-                            )
-                        }
-                    }
                 }
                 testata()
             }
@@ -231,9 +222,32 @@ fun <T> FiltroMenu(voci: List<T>, scelta: T, nome: (T) -> String, onScegli: (T) 
 }
 
 @Composable
-fun BottonePrincipale(testo: String, attivo: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = attivo, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-        Text(testo, style = MaterialTheme.typography.titleMedium)
+fun BottonePrincipale(
+    testo: String,
+    attivo: Boolean = true,
+    onElimina: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        Button(onClick = onClick, enabled = attivo, modifier = Modifier.weight(1f).height(48.dp)) {
+            Text(testo, style = MaterialTheme.typography.titleMedium)
+        }
+        if (onElimina != null) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .clickable(role = Role.Button, onClick = onElimina),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_cestino),
+                    contentDescription = "Elimina",
+                    tint = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
     }
 }
 

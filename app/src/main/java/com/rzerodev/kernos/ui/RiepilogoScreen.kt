@@ -213,7 +213,7 @@ private fun Riquadro(nome: String, centesimi: Long, colore: Color, modifier: Mod
 
 /** Barra arrotondata senza il puntino di quella standard */
 @Composable
-private fun Barra(quota: Float, colore: Color, fondo: Color) {
+fun Barra(quota: Float, colore: Color, fondo: Color) {
     Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(fondo)) {
         Box(
             Modifier

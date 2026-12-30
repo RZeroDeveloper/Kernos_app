@@ -46,6 +46,7 @@ import com.rzerodev.kernos.data.Categoria
 import com.rzerodev.kernos.data.Movimento
 import com.rzerodev.kernos.data.TipoMovimento
 import com.rzerodev.kernos.data.Frequenza
+import com.rzerodev.kernos.data.Ricorrente
 import com.rzerodev.kernos.ui.theme.Azzurro
 import com.rzerodev.kernos.ui.theme.Inchiostro
 import com.rzerodev.kernos.ui.theme.Verde
@@ -251,7 +252,6 @@ private fun DialogoMovimento(
     Foglio(
         if (iniziale == null) "Nuovo movimento" else "Modifica movimento",
         onChiudi,
-        onElimina = iniziale?.let { { onElimina(it) } },
         testata = {
             SelettoreTipo(tipo) { tipo = it }
             CampoImporto(importo) { importo = it }
@@ -307,7 +307,11 @@ private fun DialogoMovimento(
             }
         }
 
-        BottonePrincipale("Salva", attivo = centesimi != null && descrizione.isNotBlank()) {
+        BottonePrincipale(
+            "Salva",
+            attivo = centesimi != null && descrizione.isNotBlank(),
+            onElimina = iniziale?.let { { onElimina(it) } }
+        ) {
             onSalva(
                 Movimento(
                     id = iniziale?.id ?: 0,
@@ -346,6 +350,14 @@ private fun DialogoMovimento(
 @Composable
 private fun FoglioRicorrenti(viewModel: MovimentiViewModel, onChiudi: () -> Unit) {
     val ricorrenti by viewModel.ricorrenti.collectAsStateWithLifecycle()
+    var inModifica by remember { mutableStateOf<Ricorrente?>(null) }
+    inModifica?.let { voce ->
+        DialogoRicorrente(voce, onChiudi = { inModifica = null }) {
+            viewModel.aggiornaRicorrente(it)
+            inModifica = null
+        }
+        return
+    }
 
     Foglio("Movimenti ricorrenti", onChiudi) {
         if (ricorrenti.isEmpty()) {
@@ -353,7 +365,7 @@ private fun FoglioRicorrenti(viewModel: MovimentiViewModel, onChiudi: () -> Unit
         }
         ricorrenti.forEach { voce ->
             key(voce.id) {
-                Column {
+                Column(Modifier.clickable { inModifica = voce }) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                         Text(voce.descrizione, style = MaterialTheme.typography.titleMedium)
                         Text(

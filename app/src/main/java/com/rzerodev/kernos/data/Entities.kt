@@ -46,7 +46,8 @@ data class Desiderio(
     val note: String = "",
     val acquistato: Boolean = false,
     @ColumnInfo(defaultValue = "1") val priorita: Int = 1,
-    @ColumnInfo(defaultValue = "") val lista: String = ""
+    @ColumnInfo(defaultValue = "") val lista: String = "",
+    val movimentoId: Long? = null
 )
 
 @Entity(tableName = "tag", indices = [Index(value = ["nome"], unique = true)])
