@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +47,6 @@ import com.rzerodev.kernos.data.Categoria
 import com.rzerodev.kernos.data.Desiderio
 import com.rzerodev.kernos.data.DesiderioConTag
 import com.rzerodev.kernos.ui.theme.Azzurro
-import com.rzerodev.kernos.ui.theme.Corallo
 import com.rzerodev.kernos.ui.theme.Inchiostro
 import com.rzerodev.kernos.ui.theme.Verde
 import kotlinx.coroutines.launch
