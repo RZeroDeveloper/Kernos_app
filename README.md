@@ -1,6 +1,7 @@
 <p align="center">
   <img src="docs/icona.webp" alt="Icona di Kernos" width="128">
 </p>
+
 # Kernos
 
 App Android per tenere traccia di spese, entrate e desideri. Nata per sostituire un foglio Excel.
